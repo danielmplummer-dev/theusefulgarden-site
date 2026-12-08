@@ -12,10 +12,24 @@
        background:#f4f1e8;color:#2f3a2b;font-family:Georgia,"Times New Roman",serif;text-align:center;padding:24px;box-sizing:border-box}
   main{max-width:560px}
   h1{font-size:2.4rem;margin:0 0 .4em;color:#3e5c34}
+  h2{font-size:1.5rem;margin:1.6em 0 .2em;color:#3e5c34}
   p{font-size:1.15rem;line-height:1.6;margin:.6em 0}
   .soon{display:inline-block;margin-top:1em;padding:.4em 1em;border:1px solid #3e5c34;border-radius:999px;font-size:.95rem;letter-spacing:.05em;text-transform:uppercase}
   a{color:#3e5c34}
-  footer{margin-top:2em;font-size:.9rem;color:#6b7563}
+  form{margin:1em auto 0;max-width:420px;text-align:left}
+  label{display:block;font-size:1.05rem;font-weight:bold;margin:1em 0 .3em}
+  .hint{display:block;font-weight:normal;font-size:1rem;color:#4d5746}
+  input[type=email],input[type=text]{width:100%;box-sizing:border-box;min-height:48px;padding:.5em .7em;font:inherit;font-size:1.05rem;border:1px solid #3e5c34;border-radius:4px;background:#fff;color:#2f3a2b}
+  .tick{display:flex;gap:.7em;align-items:flex-start;font-weight:normal;line-height:1.45;min-height:48px;margin-top:1.2em}
+  .tick input{width:24px;height:24px;margin:.15em 0 0;flex:none;accent-color:#3e5c34}
+  button{margin-top:1.2em;width:100%;min-height:48px;font:inherit;font-size:1.1rem;font-weight:bold;color:#fff;background:#3e5c34;border:0;border-radius:6px;cursor:pointer}
+  button[disabled]{opacity:.6;cursor:default}
+  input:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid #a32848;outline-offset:2px}
+  .hp{position:absolute;left:-9999px}
+  #msg{font-weight:bold;max-width:420px;margin:1em auto 0}
+  #msg:empty{display:none}
+  .small{font-size:1rem;line-height:1.5;color:#4d5746;text-align:left;max-width:420px;margin:1.4em auto 0}
+  footer{margin-top:2em;font-size:1rem;color:#4d5746}
 </style>
 </head>
 <body>
@@ -23,8 +37,51 @@
   <h1>The Useful Garden</h1>
   <p>Send us photos of your garden and get a personal written plan: what to plant, where it goes and how to look after it, with a shopping list from the shops you choose.</p>
   <span class="soon">Coming soon</span>
-  <p>Want to hear when we open, or have a question? Email <a href="mailto:hello@theusefulgarden.co.uk?subject=Tell%20me%20when%20you%20open">hello@theusefulgarden.co.uk</a></p>
+
+  <h2>Be first to hear when we open</h2>
+  <p id="intro">Leave your email and we'll tell you the day we open.</p>
+  <form id="join" novalidate>
+    <label for="email">Email address</label>
+    <input id="email" name="email" type="email" autocomplete="email" required>
+    <label for="postcode">Postcode (optional)<span class="hint">So we know if you're near Bath or Bristol</span></label>
+    <input id="postcode" name="postcode" type="text" autocomplete="postal-code" maxlength="10">
+    <div class="hp" aria-hidden="true"><label for="website">Website</label><input id="website" name="website" type="text" tabindex="-1" autocomplete="off"></div>
+    <label class="tick"><input id="consent" name="consent" type="checkbox" required><span>Email me when The Useful Garden opens, and with occasional garden tips. I can unsubscribe at any time.</span></label>
+    <button type="submit" id="go">Join the waiting list</button>
+  </form>
+  <p id="msg" role="status" aria-live="polite"></p>
+  <noscript><p>To join the list, email <a href="mailto:hello@theusefulgarden.co.uk?subject=Tell%20me%20when%20you%20open">hello@theusefulgarden.co.uk</a></p></noscript>
+  <p class="small">We use your details only to tell you when we open and to send occasional garden tips. We never share them. To leave the list, reply to any email or write to <a href="mailto:hello@theusefulgarden.co.uk">hello@theusefulgarden.co.uk</a> and we'll delete your entry. The Useful Garden is run by Dan Plummer, a sole trader based in Bath and Bristol. If you're unhappy with how we've used your details, please tell us first. You can also complain to the Information Commissioner's Office at <a href="https://ico.org.uk" rel="noopener noreferrer">ico.org.uk</a>.</p>
+  <p class="small">Have a question? Email <a href="mailto:hello@theusefulgarden.co.uk">hello@theusefulgarden.co.uk</a></p>
   <footer>Based in Bath and Bristol, planning gardens across the UK.</footer>
 </main>
+<script>
+(function () {
+  var ENDPOINT = "https://theusefulgarden.lovable.app/api/waiting-list";
+  var FALLBACK = "We couldn't add you just now. Please try again, or email hello@theusefulgarden.co.uk.";
+  var form = document.getElementById("join"), msg = document.getElementById("msg"), go = document.getElementById("go");
+  var from = (new URLSearchParams(location.search).get("from") || "").toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 30);
+  function fail(text) { go.disabled = false; go.textContent = "Join the waiting list"; msg.textContent = text || FALLBACK; }
+  form.addEventListener("submit", function (e) {
+    e.preventDefault();
+    var email = form.email.value.trim();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { msg.textContent = "Please enter a valid email address, like name@example.com."; form.email.focus(); return; }
+    if (!form.consent.checked) { msg.textContent = "Please tick the box so we can email you."; form.consent.focus(); return; }
+    go.disabled = true; go.textContent = "Joining…"; msg.textContent = "";
+    var body = { email: email, postcode: form.postcode.value.trim(), consent: true, website: form.website.value };
+    if (from) body.from = from;
+    fetch(ENDPOINT, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (d && d.ok) {
+          form.hidden = true;
+          document.getElementById("intro").hidden = true;
+          msg.textContent = "Thanks, you're on the list. We'll email you when we open.";
+        } else { fail(d && d.error); }
+      })
+      .catch(function () { fail(""); });
+  });
+})();
+</script>
 </body>
 </html>
